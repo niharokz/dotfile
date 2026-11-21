@@ -52,6 +52,8 @@ export XSERVERRC="$XDG_CONFIG_HOME/X11/xserverrc"
 export LESSHISTFILE="-"
 export ZDOTDIR="$HOME/.config/zsh"
 
+export KEYS_HOME="$XDG_DATA_HOME/keys"
+
 ### ────────────────────────────
 ### 📁 User Directories (XDG)
 

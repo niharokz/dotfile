@@ -29,6 +29,7 @@ fi
 
 alias ls='exa'
 alias ll='exa -l'
+alias lt='exa -T'
 alias la='exa -la'
 alias l='exa -la --sort=date --reverse'
 
@@ -43,6 +44,7 @@ alias work='cd $WORK'
 alias note='cd $DATA/notes'
 alias dod='cd $DATAR/docker'
 alias tm='cd $DATAR/docker/taskmaster'
+alias share='cd $DATAR/data/share'
 
 alias ..='cd ..'
 alias ...='cd ../..'
@@ -57,6 +59,7 @@ alias dps='dc ps'
 
 alias dot='/usr/bin/git --git-dir=$HOME/.config/.dotfile --work-tree=$HOME'
 alias pywork='source "$WORK/pyenv/bin/activate"'
+alias dwd='$WORK/narch/downloader.py'
 alias h='$WORK/narch/headerize.py'
 alias n='$WORK/narch/notify.sh'
 alias nf='$WORK/narch/niharfetch.sh'
@@ -74,14 +77,14 @@ alias tg='create_backup_gpg'
 alias tr='extract_tar'
 
 alias nimo='${DATAR}/docker/nimo/scripts/nimo.sh'
-alias tel='python3 ${DATAR}/docker/telegrambot/tel.py'
-alias ask="docker exec -it ollama ollama run gemma4:e2b"
+alias kronos='docker exec kronos kronos'
+alias k='kronos'
+alias kl='kronos list'
+alias kr='kronos run'
+alias nimo='docker exec -it omnimo /app/omnimo ask'
+alias x='docker exec -i omnimo /app/omnimo notify'
 
-if command -v batcat &>/dev/null; then
-    alias clist='find . -type f -exec batcat --style=header {} +'
-else
-    alias clist='find . -type f -exec sh -c '\''echo "=== {} ==="; cat "{}"'\'' \;'
-fi
+alias catall='find . -type f -print0 | while IFS= read -r -d "" file; do echo "===== $file ====="; if file --mime "$file" | grep -q text; then cat "$file"; else echo "[binary file skipped]"; fi; echo; done'
 
 if [ -f /etc/os-release ]; then
   . /etc/os-release
