@@ -1,32 +1,33 @@
-# Nihar's fybox Dotfiles
+# dotfile
 
-Instructions fo the dotfiles repository at <https://gitlab.com/niharokz/dotfile>.
+**My Debian desktop: the settings, kept in a bare Git repository.**
 
-## Introduction
+![My desktop](.config/screenshot.webp)
 
-The dotfiles in this repository are installed using a **bare Git repository**. 
-This method does not use symlinks (like most other dotfile repositories).
+Settings for xmonad and xmobar, dwm, kitty, alacritty, picom, neovim, vim and zsh. There are no symlinks: the files are really in the home folder, and Git still tracks them.
 
-After the installation, all the dotfiles will be physically present in your home folder, yet, 
-you will still have them under full version control.
+## Install
 
-## Look and Feel
+~~~bash
+git clone --bare https://gitlab.com/niharokz/dotfile.git $HOME/.config/.dotfile
+alias dot='/usr/bin/git --git-dir=$HOME/.config/.dotfile --work-tree=$HOME'
+dot checkout
+~~~
 
-![Screenshot](.config/screenshot.webp "screenshot")
+Git stops at `checkout` when a file of the same name is already in your home folder. Move that file away first, then run it again.
 
 ## Usage
 
-Now all the dotfiles from the repository are installed in your home directory. 
-However, as mentioned, you still have them under full version control via the bare Git repository in `~/.dotfiles`.
+The files are now in your home folder, and still under version control through the bare repository in `~/.config/.dotfile`.
 
 To interact with the bare Git repository, you need the following alias:
 
 ~~~bash
-dot='/usr/bin/git --git-dir=$HOME/.config/.dotfile --work-tree=$HOME'
+alias dot='/usr/bin/git --git-dir=$HOME/.config/.dotfile --work-tree=$HOME'
 ~~~
 
 
-Note: the [`.alias`](https://gitlab.com/niharokz/dotfile/.config/.alias) file in the dotfiles repository already contains this alias, so you're good to go.
+Note: the [`.alias`](https://gitlab.com/niharokz/dotfile/-/blob/master/.config/.alias) file in the dotfiles repository already contains this alias, so you're good to go.
 
 With the `dot` alias, you can now manage the dotfiles via the bare Git repository, just as you would with the `git` command:
 
@@ -56,16 +57,12 @@ Don't want to see untracked files:
 dot config status.showUntrackedFiles no
 ~~~
 
-## Checkout
-While installing dot files in a new system:
-~~~bash
-git clone --bare git@gitlab.com:niharokz/dotfile.git $HOME/.config/.dotfile
-dot='/usr/bin/git --git-dir=$HOME/.config/.dotfile --work-tree=$HOME'
-dot checkout
-~~~
-
 ## References
 
 Using a bare Git repository is described here:
 
 - <https://developer.atlassian.com/blog/2016/02/best-way-to-store-dotfiles-git-bare-repo/>
+
+## Licence
+
+[MIT](LICENSE). dwm keeps its own licence, in `.config/dwm/LICENSE`.
