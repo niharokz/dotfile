@@ -8,7 +8,7 @@
 "       ██║ ╚████║██║██║  ██║██║  ██║██║  ██║███████║
 "       ╚═╝  ╚═══╝╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚═╝  ╚═╝╚══════╝
 "       DRAFTED BY [https://nih.ar] ON 10-04-2020.
-"       SOURCE [init.vim] LAST MODIFIED ON 18-02-2024.
+"       SOURCE [init.vim] LAST MODIFIED ON 27-12-2026.
 "
 
 " GENERAL
@@ -66,6 +66,25 @@ set t_Co=256
 if has('unnamedplus')
  set clipboard=unnamed,unnamedplus
 endif
+
+" HEADER: saving a changed file sets its name and today's date in the line "SOURCE [..] LAST MODIFIED ON .."
+" Files without that line stay as they are. Off for this session: :let g:header_date = 0
+function! s:HeaderDate() abort
+  if !&modified || !get(g:, 'header_date', 1) | return | endif
+  let l:want = 'SOURCE [' . expand('%:t') . '] LAST MODIFIED ON ' . strftime('%d-%m-%Y')
+  for l:n in range(1, min([30, line('$')]))
+    let l:old = getline(l:n)
+    let l:new = substitute(l:old, 'SOURCE \[[^]]*\] LAST MODIFIED ON \d\d-\d\d-\d\{4}', '\=l:want', '')
+    if l:new !=# l:old
+      silent! undojoin
+      call setline(l:n, l:new)
+    endif
+  endfor
+endfunction
+augroup header_date
+  autocmd!
+  autocmd BufWritePre * call s:HeaderDate()
+augroup END
 
 " PLUGINS ACTIVATION
 map <C-n> :NERDTreeToggle<CR>

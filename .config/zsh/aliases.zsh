@@ -112,6 +112,12 @@ alias dot='/usr/bin/git --git-dir=$XDG_CONFIG_HOME/.dotfile --work-tree=$HOME'
 alias pywork='source "$WORK/pyenv/bin/activate"'
 alias dwd='$WORK/narch/downloader.py'
 alias h='$WORK/narch/headerize.py'
+vih() {   # opens a file with the header; a new or empty one gets it first. Each save in nvim sets the date
+  [[ $# == 1 ]] || { print -u2 'vih <file>'; return 1; }
+  [[ -e $1 ]] || : > "$1" || return
+  command grep -qs 'LAST MODIFIED ON' "$1" || "$WORK/narch/headerize.py" "$1"
+  nvim "$1"
+}
 alias nf='$WORK/narch/niharfetch.sh'
 [[ -x $WORK/narch/notify.sh ]] && alias n='$WORK/narch/notify.sh'
 alias rmv='safe_move'
