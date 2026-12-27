@@ -1,0 +1,16 @@
+#!/bin/sh
+# Before each commit of the dotfiles: this repository is public, so nothing that looks like a secret may go in.
+# On: dot config core.hooksPath ~/.config/dot-hooks      Wrong alarm: dot commit --no-verify
+bad=0
+for f in $(git diff --cached --name-only --diff-filter=ACMR); do
+  case "$f" in
+    *.secrets*|*.env|*.pem|*.key|*.jks|*.gpg|*rclone.conf|*id_rsa*|*id_ed25519*|*/gnupg/*|*/docker/*|*history*)
+      echo "✗ $f must stay private"; bad=1; continue ;;
+  esac
+  n=$(git diff --cached -U0 -- "$f" | grep '^+' | grep -v '^+++' | grep -nEi \
+    -e 'BEGIN [A-Z ]*PRIVATE KEY' -e '(glpat|ghp|gho|github_pat|glrt)[-_][A-Za-z0-9_-]{10,}' -e 'AKIA[0-9A-Z]{16}' \
+    -e '[0-9]{8,10}:[A-Za-z0-9_-]{35}' -e '\$2[aby]\$[0-9]{2}\$' \
+    -e '(pass(word|wd)?|secret|token|api_?key)[A-Za-z_]*[[:space:]]*[=:][[:space:]]*["'"'"']?[A-Za-z0-9+/_-]{12,}' | cut -d: -f1 | paste -sd' ')
+  [ -z "$n" ] || { echo "✗ $f looks like it has a secret (new lines: $n)"; bad=1; }
+done
+[ "$bad" = 0 ] || { echo "Nothing was committed."; exit 1; }

@@ -1,0 +1,94 @@
+#!/usr/bin/env bash
+# rm-safe: "rm" and "rmdir" that move things away instead of deleting them.
+#   rm-safe --to <folder> [--rmdir] [-rRfdvi] <file…>     like rm: a folder needs -r
+#   rm-safe --to <folder> --undo [name]                   bring back the last thing (or the last one with that name)
+#   rm-safe --to <folder> --list                          what is there, the newest last
+#   rm-safe --to <folder> --clean [days]                  delete for good what is older (default 30), after a question
+# Each call gets a folder of its own, with the full old path in it: <folder>/2026-12-27_081500_123/home/me/file
+# The real one: \rm
+set -uo pipefail
+me=rm; to=""; rec=0 force=0 ask=0 dironly=0 bad=0; files=()
+say() { echo "$me: $*" >&2; }
+[ "${1:-}" = --to ] && [ -n "${2:-}" ] || { say "no folder for the removed files (--to)"; exit 2; }
+to=$(realpath -m -- "$2"); shift 2
+ops() { find "$to" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??_??????_*' 2> /dev/null | sort; }
+what() { cat "$1/.what" 2> /dev/null; }
+
+case "${1:-}" in
+  --list)
+    n=0; while IFS= read -r o; do [ -n "$o" ] || continue; n=$((n + 1)); printf '%s  %6s  %s\n' "$(basename "$o" | cut -c1-17 | tr _ ' ')" "$(du -sh "$o" 2> /dev/null | cut -f1)" "$(what "$o" | paste -sd' ')"; done < <(ops)
+    [ "$n" != 0 ] || echo "nothing there"
+    exit 0 ;;
+  --undo)
+    o=""; while IFS= read -r p; do
+      [ -n "$p" ] || continue
+      if [ -z "${2:-}" ] || what "$p" | grep -qE "(^|/)$(printf %s "$2" | sed 's/[^A-Za-z0-9_/-]/\\&/g')\$"; then o=$p; fi
+    done < <(ops)
+    [ -n "$o" ] || { echo "nothing to bring back${2:+ with the name $2}" >&2; exit 1; }
+    while IFS= read -r p; do
+      [ -e "$o$p" ] || [ -L "$o$p" ] || continue
+      if [ -e "$p" ] || [ -L "$p" ]; then echo "$p is there again: left in $o" >&2; bad=1; continue; fi
+      mkdir -p -- "$(dirname -- "$p")" && command mv -T -- "$o$p" "$p" && echo "back: $p" || bad=1
+    done < <(what "$o")
+    if [ "$bad" = 0 ]; then command rm -f -- "$o/.what"; find "$o" -depth -type d -empty -delete 2> /dev/null; fi
+    exit "$bad" ;;
+  --clean)
+    d=${2:-30}; [[ "$d" =~ ^[0-9]+$ ]] || { echo "how many days?" >&2; exit 2; }
+    old=(); while IFS= read -r o; do [ -n "$o" ] || continue; b=$(basename "$o"); [ "$(date -d "${b:0:10}" +%s)" -gt "$(date -d "$d days ago" +%s)" ] || old+=("$o"); done < <(ops)
+    [ "${#old[@]}" != 0 ] || { echo "nothing is older than $d days"; exit 0; }
+    echo "${#old[@]} older than $d days, $(du -shc "${old[@]}" 2> /dev/null | tail -n 1 | cut -f1) together:"
+    for o in "${old[@]}"; do what "$o"; done | head -n 20
+    read -rp "Delete them for good? [y/N] " a; [[ "$a" == [yY]* ]] || { echo "nothing was deleted"; exit 0; }
+    command rm -rf -- "${old[@]}" && echo "deleted"
+    exit ;;
+esac
+
+[ "${1:-}" != --rmdir ] || { me=rmdir; dironly=1; shift; }
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --) shift; files+=("$@"); break ;;
+    --recursive) rec=1 ;;  --force) force=1; ask=0 ;;  --dir) rec=1 ;;  --verbose|--interactive=never|--one-file-system|--parents) ;;  --interactive*) ask=1 ;;
+    --*) say "unknown option $1. The real one: \\$me"; exit 2 ;;
+    -?*) o=${1#-}
+      while [ -n "$o" ]; do
+        case "${o:0:1}" in r|R) rec=1 ;; f) force=1; ask=0 ;; i|I) ask=1 ;; d) rec=1 ;; v|p) ;; *) say "unknown option -${o:0:1}. The real one: \\$me"; exit 2 ;; esac
+        o=${o:1}
+      done ;;
+    *) files+=("$1") ;;
+  esac
+  shift
+done
+[ "${#files[@]}" != 0 ] || { [ "$force" = 1 ] && exit 0; say "nothing named"; exit 1; }
+
+home=${SUDO_USER:+$(getent passwd "$SUDO_USER" | cut -d: -f6)}; home=${home:-$HOME}
+keep() {  # places that never go away as a whole: /, its folders, the home folder, everything above the folder for removed files
+  local p=$1
+  [ "$p" = / ] || [ "$(dirname -- "$p")" = / ] || [ "$p" = "$home" ] || [ "$p" = "$(dirname -- "$home")" ] || [[ "$to/" == "$p/"* ]]
+}
+op="$to/$(date +%Y-%m-%d_%H%M%S)_$$"; moved=0 last=""
+for f in "${files[@]}"; do
+  while [ "${#f}" -gt 1 ] && [ "${f: -1}" = / ]; do f=${f%/}; done
+  case "${f##*/}" in .|..) say "not $f"; bad=1; continue ;; esac
+  if [ ! -e "$f" ] && [ ! -L "$f" ]; then [ "$force" = 1 ] || { say "cannot remove '$f': No such file or directory"; bad=1; }; continue; fi
+  p=$(realpath -- "$(dirname -- "$f")")/$(basename -- "$f"); p=${p/#\/\//\/}      # a link itself, not what it leads to
+  if keep "$p"; then say "'$p' is too important, nothing was moved"; bad=1; continue; fi
+  if [ -d "$f" ] && [ ! -L "$f" ]; then
+    if [ "$dironly" = 1 ]; then [ -z "$(ls -A -- "$f")" ] || { say "failed to remove '$f': Directory not empty"; bad=1; continue; }
+    elif [ "$rec" = 0 ]; then say "cannot remove '$f': Is a directory"; bad=1; continue; fi
+  elif [ "$dironly" = 1 ]; then say "failed to remove '$f': Not a directory"; bad=1; continue; fi
+  if [[ "$p" == "$to/"* ]]; then
+    [ -t 0 ] || { say "'$f' was removed before. For good: \\rm"; bad=1; continue; }
+    read -rp "'$f' was removed before. Delete it for good? [y/N] " a; [[ "$a" == [yY]* ]] || continue
+    command rm -rf -- "$p" || bad=1; continue
+  fi
+  if [ "$ask" = 1 ]; then read -rp "$me: move away '$f'? [y/N] " a < /dev/tty || a=n; [[ "$a" == [yY]* ]] || continue; fi
+  new=0; [ -d "$to" ] || new=1
+  mkdir -p -- "$op$(dirname -- "$p")" || { say "cannot write in $to, '$f' was not removed"; bad=1; continue; }
+  [ "$new" = 0 ] || chmod 700 "$to"
+  if command mv -T -- "$p" "$op$p"; then echo "$p" >> "$op/.what"; moved=$((moved + 1)); last=$p; else bad=1; fi
+done
+if [ "$moved" != 0 ]; then
+  [ -z "${SUDO_UID:-}" ] || chown -- "$SUDO_UID:${SUDO_GID:-$SUDO_UID}" "$to" "$op" "$op/.what"
+  if [ "$moved" = 1 ]; then echo "moved away: $last   (unrm brings it back)"; else echo "moved away: $moved   (unrm brings them back)"; fi
+elif [ -d "$op" ]; then find "$op" -depth -type d -empty -delete; fi
+exit "$bad"
