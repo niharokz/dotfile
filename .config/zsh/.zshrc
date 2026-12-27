@@ -23,6 +23,7 @@ setopt interactive_comments      # allow # comments at the prompt
 setopt no_beep
 stty stop undef 2>/dev/null      # free Ctrl+S
 [[ $TERM == xterm-kitty ]] && ! infocmp xterm-kitty &>/dev/null && export TERM=xterm-256color
+[[ $TERM == xterm ]] && infocmp xterm-256color &>/dev/null && export TERM=xterm-256color   # MobaXterm says "xterm" (8 colours) but shows all
 export GPG_TTY="$TTY"            # the question for the key's password needs this terminal
 
 ### ────────────────────────────

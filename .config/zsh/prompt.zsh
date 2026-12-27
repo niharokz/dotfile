@@ -59,7 +59,7 @@ _prompt_git() {
     esac
   done
   [[ $branch != '(detached)' ]] || branch="at ${oid[1,7]}"
-  _git="$teal%B${branch//\%/%%}%b$e"
+  _git="$teal${branch//\%/%%}$e"
   local dir; dir=$(git rev-parse --git-dir 2>/dev/null)
   if [[ -d $dir/rebase-merge || -d $dir/rebase-apply ]]; then _git+=" ${red}rebase is open$e"
   elif [[ -e $dir/MERGE_HEAD ]]; then _git+=" ${red}merge is open$e"
@@ -118,13 +118,18 @@ _prompt_info() {
       PROMPT="$first$line╭─$e $who %B$text$where$e%b$git$bad$took"$'\n'"$line╰─$e%B$ok$sign$e%b "
       RPROMPT="$line%D{%H:%M}$e" ;;
     *)
+      # the terminal's own bright colours, like the old prompt: they work with any TERM
+      teal='%B%F{green}' blue='%B%F{blue}' gold='%B%F{yellow}' red='%B%F{red}' dim='%b%F{cyan}' line='%B%F{red}' e='%f%b'
+      ok=$teal; bad=; took=
+      (( _code == 0 )) || { bad="  $red✗ $_code$e"; ok=$red; }
+      [[ -z $_took ]] || took="  $dim$_took$e"
       _prompt_git
       [[ -z $VIRTUAL_ENV ]] || git="  ${gold}py:${${VIRTUAL_ENV:t}//\%/%%}$e"
-      PROMPT="$first$line╭─$e %(!.$red.$teal)%n$e$dim@$e$blue%M$e  %B$text%/$e%b$git$bad$took%(1j.  $dim%j in the background$e.)"$'\n'
+      PROMPT="$first$line╭─[$e%(!.$red.$gold)%n$e$teal@$e$blue%M$e %B%F{magenta}%/$e$line]$e$git$bad$took%(1j.  $dim%j in the background$e.)"$'\n'
       [[ -z $_git ]] || PROMPT+="$line├─$e $_git"$'\n'
       [[ -z $_git || -z $_last ]] || PROMPT+="$line│$e  $_last"$'\n'
-      PROMPT+="$line╰─$e%B$ok$sign$e%b "
-      RPROMPT="$line%D{%a %d %b  %H:%M}$e" ;;
+      PROMPT+="$line╰─$e$ok$sign$e "
+      RPROMPT="$dim%D{%a %d %b  %H:%M}$e" ;;
   esac
 }
 add-zsh-hook preexec _prompt_start
