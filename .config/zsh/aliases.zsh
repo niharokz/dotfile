@@ -86,6 +86,17 @@ alias dprune='docker system prune -f'
 dr()  { docker compose down && docker compose up -d; }
 dbr() { docker compose down && docker compose build --no-cache && docker compose up -d; }
 dls() { docker ps -a --format 'table {{.Names}}\t{{.Status}}\t{{.Image}}'; }
+# da: all apps and their containers · da <app>: its containers · da <app> logs -f: any compose command, from any folder
+da() {
+  local app=$1 base=$DATAR/docker
+  if [[ -z $app ]]; then
+    { print 'APP|CONTAINER|STATE'; docker ps -a --format '{{.Label "com.docker.compose.project"}}|{{.Names}}|{{.Status}}' | sed 's/^|/-|/' | sort; } | awk -F'|' '{ printf "%-16s %-26s %s\n", $1, $2, $3 }'
+  elif [[ $app != */* && -d $base/$app ]]; then shift; (cd -q "$base/$app" && docker compose "${@:-ps}")
+  else print -u2 "no app $app in $base"; return 1; fi
+}
+_da() { (( CURRENT == 2 )) && _files -W "$DATAR/docker" -/; }
+(( $+functions[compdef] )) && compdef _da da
+alias dok='/usr/bin/git --git-dir=$XDG_CONFIG_HOME/.dok --work-tree=$DATAR/docker'     # git for the Docker settings, like "dot"
 
 ### ────────────────────────────
 ### 🧩 My apps
